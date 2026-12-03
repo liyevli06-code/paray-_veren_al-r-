@@ -71,15 +71,25 @@ ACT.socialAuth=async provider=>{
     currentUser=loadUser(username)||createUser(username,provider+'@demo','🦸');
     saveUser();doLogin(username);toast(t('demoNote'),'cyan');return;
   }
+  if(inAppBrowser()){$('#authError').textContent=t('errInApp');SFX.error();return;}
   try{
-    const r=await cloudSignIn(provider),key='fb_'+r.uid;
-    currentUser=loadUser(key)||createUser(r.name,r.email,'🦸');
-    currentUser.key=key;currentUser.uid=r.uid;if(!currentUser.username)currentUser.username=r.name;
-    saveUser();cloudPush(currentUser);doLogin(key);
+    const r=await cloudSignIn(provider);
+    if(r)finishSocial(r);
   }catch(e){
-    $('#authError').textContent=(e&&e.code==='auth/popup-closed-by-user')?'':t('errPrefix')+(e.code||e.message);SFX.error();
+    const c=e&&e.code;
+    $('#authError').textContent=(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')?'':t('errPrefix')+(c||e.message);SFX.error();
   }
 };
+function finishSocial(r){
+  const key='fb_'+r.uid;
+  currentUser=loadUser(key)||createUser(r.name,r.email,'🦸');
+  currentUser.key=key;currentUser.uid=r.uid;if(!currentUser.username)currentUser.username=r.name;
+  saveUser();cloudPush(currentUser);doLogin(key);
+}
+/* səhifə yönləndirməsi ilə girişdən qayıdış */
+cloudRedirectResult().then(r=>{if(r)finishSocial(r);}).catch(e=>{
+  const el=$('#authError');if(el&&e&&e.code)el.textContent=t('errPrefix')+e.code;
+});
 function doLogin(username){
   storeSet('htb_current',currentUser?userKey(currentUser):username);
   document.body.classList.remove('no-chrome');

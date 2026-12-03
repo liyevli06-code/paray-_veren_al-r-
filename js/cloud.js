@@ -12,10 +12,26 @@ const CLOUD={ready:false,auth:null,db:null};
 async function cloudSignIn(provider){
   const p=provider==='apple'?new firebase.auth.OAuthProvider('apple.com'):new firebase.auth.GoogleAuthProvider();
   if(provider==='apple'){p.addScope('name');p.addScope('email');}
-  const r=await CLOUD.auth.signInWithPopup(p);
-  const u=r.user;
-  return{uid:u.uid,name:(u.displayName||(u.email||'Hero').split('@')[0]).slice(0,24),email:u.email||''};
+  let r;
+  try{r=await CLOUD.auth.signInWithPopup(p);}
+  catch(e){
+    /* telefonda popup bloklananda / dəstəklənməyəndə səhifə yönləndirməsinə keç */
+    if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(e&&e.code)){
+      await CLOUD.auth.signInWithRedirect(p);return null;
+    }
+    throw e;
+  }
+  return cloudUser(r.user);
 }
+function cloudUser(u){return{uid:u.uid,name:(u.displayName||(u.email||'Hero').split('@')[0]).slice(0,24),email:u.email||''};}
+/* yönləndirmədən qayıdanda nəticəni götür */
+async function cloudRedirectResult(){
+  if(!CLOUD.ready)return null;
+  const r=await CLOUD.auth.getRedirectResult();
+  return r&&r.user?cloudUser(r.user):null;
+}
+/* Google WebView-da (Instagram, Telegram, Facebook brauzeri...) girişə icazə vermir */
+function inAppBrowser(){return /FBAN|FBAV|Instagram|Line\/|; wv\)|Telegram|TikTok|Snapchat|MicroMessenger/i.test(navigator.userAgent);}
 function cloudSignOut(){try{CLOUD.ready&&CLOUD.auth.signOut();}catch(e){}}
 
 /* öz statistikanı reytinq cədvəlinə yaz */

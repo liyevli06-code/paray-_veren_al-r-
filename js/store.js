@@ -90,6 +90,12 @@ function finishSocial(r){
 cloudRedirectResult().then(r=>{if(r)finishSocial(r);}).catch(e=>{
   const el=$('#authError');if(el&&e&&e.code)el.textContent=t('errPrefix')+e.code;
 });
+/* Android/Chrome-da yönləndirmə və ya popup nəticəsi itəndə də Firebase sessiyası varsa avtomatik daxil et */
+if(CLOUD.ready){
+  CLOUD.auth.onAuthStateChanged(u=>{
+    if(u&&!currentUser){try{finishSocial(cloudUser(u));}catch(e){console.warn('auth restore',e);}}
+  });
+}
 function doLogin(username){
   storeSet('htb_current',currentUser?userKey(currentUser):username);
   document.body.classList.remove('no-chrome');
